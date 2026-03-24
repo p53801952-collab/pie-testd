@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CareerFY - 파이 유형 테스트</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: 'Noto Sans KR', sans-serif;
+  background: linear-gradient(135deg, #b8a9f0 0%, #9b8de0 100%);
+  min-height: 100vh;
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 20px; gap: 14px;
+}
+
+/* ── 저장 버튼 바 ── */
+.save-bar {
+  display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+}
+.save-bar-btn {
+  padding: 10px 18px; border-radius: 22px; border: none;
+  background: white; color: #6c5ce7;
+  font-family: 'Jua', sans-serif; font-size: 13px;
+  cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.15);
+  transition: all 0.2s; display: flex; align-items: center; gap: 6px;
+}
+.save-bar-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,0.2); }
+.save-bar-btn:active { transform: scale(0.97); }
+.save-bar-btn.loading { opacity: 0.6; cursor: not-allowed; }
+
+/* 저장 진행 토스트 */
+.toast {
+  position: fixed; bottom: 30px; left: 50%;
+  transform: translateX(-50%);
+  background: #2d2b55; color: white;
+  font-family: 'Jua', sans-serif; font-size: 14px;
+  padding: 12px 24px; border-radius: 30px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+  z-index: 9999; opacity: 0;
+  transition: opacity 0.3s;
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; }
+
+.phone-frame {
+  width: 390px; height: 844px;
+  background: #2d2b55; border-radius: 50px;
+  padding: 8px;
+  box-shadow: 0 40px 100px rgba(0,0,0,0.45);
+  position: relative; flex-shrink: 0;
+}
+.notch {
+  position: absolute; top: 8px; left: 50%;
+  transform: translateX(-50%);
+  width: 120px; height: 30px;
+  background: #2d2b55; border-radius: 0 0 20px 20px;
+  z-index: 100;
+}
+.phone-screen {
+  width: 100%; height: 100%;
+  background: white; border-radius: 44px;
+  overflow: hidden; position: relative;
+}
+
+/* 화면 전환 */
+.screen {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  transition: transform 0.42s cubic-bezier(0.4,0,0.2,1), opacity 0.42s ease;
+  opacity: 0; pointer-events: none; overflow: hidden;
+  transform: translateX(100%);
+}
+.screen.active { opacity:1; pointer-events:auto; transform:translateX(0); }
+
+/* 상태바 */
+.status-bar {
+  height: 44px; flex-shrink: 0;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 0 22px;
+  font-size: 12px; font-weight: 700;
+}
+
+/* ══════════════════════
+   인트로
+══════════════════════ */
+#screenIntro {
+  background: linear-gradient(160deg, #e8e3ff 0%, #f0ebff 40%, #e3eeff 100%);
+  transform: translateX(0);
+}
+#screenIntro .status-bar { color: #6c5ce7; }
+
+.intro-body {
+  flex: 1; overflow-y: auto; overflow-x: hidden;
+  padding: 8px 20px 24px;
+  display: flex; flex-direction: column; align-items: center;
+  gap: 13px;
+  scrollbar-width: none;
+}
+.intro-body::-webkit-scrollbar { display: none; }
+
+.brand-wrap {
+  text-align: center; background: white;
+  border-radius: 20px; padding: 14px 24px 12px;
+  box-shadow: 0 4px 16px rgba(108,92,231,0.12);
+  width: 100%;
+}
+.brand-eyebrow {
+  font-size: 10px; font-weight: 700; color: #a29bfe;
+  letter-spacing: 2px; text-transform: uppercase; margin-bottom: 4px;
+}
+.brand-title {
+  font-family: 'Jua', sans-serif;
+  font-size: 28px; color: #2d2b55;
+}
+.brand-sub { font-size: 12px; color: #888; margin-top: 4px; font-weight: 500; }
+
+/* 파이 동동 */
+.orbit-wrap {
+  width: 100%; height: 185px;
+  position: relative; flex-shrink: 0;
+}
+.orbit-center {
+  position: absolute; top:50%; left:50%;
+  transform: translate(-50%,-50%);
+  width: 62px; height: 62px;
+  background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px; z-index: 10;
+  box-shadow: 0 6px 20px rgba(108,92,231,0.4);
+  animation: centerPulse 3s ease-in-out infinite;
+}
+@keyframes centerPulse {
+  0%,100%{ transform:translate(-50%,-50%) scale(1); }
+  50%    { transform:translate(-50%,-56%) scale(1.06); }
+}
+.fp { position:absolute; display:flex; flex-direction:column; align-items:center; gap:5px; }
+.fp-bubble {
+  width:56px; height:56px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:27px; border:3px solid white;
+  box-shadow: 0 6px 16px rgba(0,0,0,0.12);
+}
+.fp-name { font-family:'Jua',sans-serif; font-size:11px; color:#555; white-space:nowrap; }
+
+.fp1{ top:6px; left:18px; animation:fp1 2.8s ease-in-out infinite; }
+.fp1 .fp-bubble{ background:linear-gradient(135deg,#ffecd2,#fcb69f); }
+.fp2{ top:6px; right:18px; animation:fp2 3.3s ease-in-out infinite; }
+.fp2 .fp-bubble{ background:linear-gradient(135deg,#fffde7,#ffd54f); }
+.fp3{ bottom:6px; left:18px; animation:fp3 2.5s ease-in-out infinite; }
+.fp3 .fp-bubble{ background:linear-gradient(135deg,#fce4ec,#f48fb1); }
+.fp4{ bottom:6px; right:18px; animation:fp4 3.6s ease-in-out infinite; }
+.fp4 .fp-bubble{ background:linear-gradient(135deg,#e8eaf6,#9fa8da); }
+
+@keyframes fp1{0%,100%{transform:translateY(0);}50%{transform:translateY(-12px);}}
+@keyframes fp2{0%,100%{transform:translateY(-6px);}50%{transform:translateY(6px);}}
+@keyframes fp3{0%,100%{transform:translateY(-4px);}50%{transform:translateY(-14px);}}
+@keyframes fp4{0%,100%{transform:translateY(0);}50%{transform:translateY(-10px);}}
+
+/* ★ 안내 박스 글씨 키움 ★ */
+.info-box {
+  width:100%; background:white;
+  border-radius:18px; padding:14px 16px;
+  box-shadow:0 4px 14px rgba(108,92,231,0.1);
+  border:1.5px solid #ede9ff;
+}
+.info-box-title {
+  font-family:'Jua',sans-serif; font-size:15px;
+  color:#6c5ce7; margin-bottom:11px;
+  display:flex; align-items:center; gap:6px;
+}
+.info-row {
+  display:flex; align-items:center; gap:10px;
+  font-size:14px;        /* ★ 12px → 14px ★ */
+  color:#444;
+  font-weight:600;       /* ★ 500 → 600 ★ */
+  padding:7px 0;
+  border-bottom:1px solid #f5f3ff;
+  line-height:1.4;
+}
+.info-row:last-child{ border-bottom:none; }
+.info-icon { font-size:16px; flex-shrink:0; }
+
+/* 유형 그리드 */
+.type-grid {
+  width:100%; display:grid;
+  grid-template-columns:1fr 1fr; gap:8px;
+}
+.type-card {
+  background:white; border-radius:16px;
+  padding:11px 12px;
+  display:flex; align-items:center; gap:10px;
+  box-shadow:0 3px 10px rgba(0,0,0,0.06);
+  border:1.5px solid #f0ecff;
+}
+.tc-icon {
+  width:38px; height:38px; border-radius:12px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:20px; flex-shrink:0;
+}
+.tc1 .tc-icon{background:#fff3e5;}
+.tc2 .tc-icon{background:#fffde5;}
+.tc3 .tc-icon{background:#fff0f5;}
+.tc4 .tc-icon{background:#f0f0ff;}
+.tc-name{font-family:'Jua',sans-serif;font-size:13px;color:#333;}
+.tc-type{font-size:11px;color:#aaa;margin-top:2px;}
+
+.btn-start {
+  width:100%; padding:15px;
+  background:linear-gradient(135deg,#6c5ce7,#a29bfe);
+  color:white; border:none; border-radius:18px;
+  font-family:'Jua',sans-serif; font-size:16px;
+  cursor:pointer; letter-spacing:0.5px;
+  box-shadow:0 8px 22px rgba(108,92,231,0.4);
+  transition:all 0.2s;
+}
+.btn-start:active{transform:scale(0.98);}
+
+/* ══════════════════════
+   질문 화면
+══════════════════════ */
+#screenQ {
+  background: linear-gradient(160deg, #f0ecff 0%, #f8f5ff 50%, #ecf0ff 100%);
+}
+#screenQ .status-bar {
+  background:rgba(255,255,255,0.75); backdrop-filter:blur(10px);
+  border-bottom:1px solid rgba(108,92,231,0.08); color:#6c5ce7;
+}
+.q-sb-left{display:flex;align-items:center;gap:6px;}
+.q-sb-back{background:none;border:none;cursor:pointer;font-size:20px;color:#6c5ce7;}
+.q-sb-title{font-size:13px;font-weight:700;color:#444;}
+.q-sb-close{background:none;border:none;cursor:pointer;font-size:15px;color:#bbb;}
+
+.q-prog{
+  flex-shrink:0; padding:10px 20px 9px;
+  background:white; border-bottom:1px solid rgba(108,92,231,0.07);
+}
+.q-prog-top{
+  display:flex;justify-content:space-between;align-items:center;
+  margin-bottom:7px;
+}
+.q-prog-label{font-size:11px;color:#aaa;font-weight:600;}
+.q-prog-num{font-family:'Jua',sans-serif;font-size:14px;color:#6c5ce7;}
+.q-prog-bar{height:5px;background:#ede9ff;border-radius:10px;overflow:hidden;}
+.q-prog-fill{
+  height:100%;
+  background:linear-gradient(90deg,#6c5ce7,#fd79a8);
+  border-radius:10px;
+  transition:width 0.5s cubic-bezier(0.4,0,0.2,1);
+}
+
+.q-zone{
+  flex:1;overflow-y:auto;
+  padding:18px 18px 14px;
+  display:flex;flex-direction:column;gap:14px;
+  scrollbar-width:none;
+}
+.q-zone::-webkit-scrollbar{display:none;}
+.q-num-tag{
+  font-size:10px;font-weight:700;color:#a29bfe;
+  letter-spacing:2px;text-transform:uppercase;text-align:center;
+}
+.q-text{
+  font-size:17px;font-weight:900;color:#2d2b55;
+  text-align:center;line-height:1.55;
+  word-break:keep-all;white-space:pre-line;
+}
+.options{display:flex;flex-direction:column;gap:8px;}
+.option{
+  background:white;border:1.5px solid #e8e4ff;
+  border-radius:14px;padding:13px 15px;
+  font-size:13px;font-weight:500;color:#3d3558;
+  cursor:pointer;transition:all 0.22s ease;
+  line-height:1.5;word-break:keep-all;
+  box-shadow:0 2px 8px rgba(108,92,231,0.05);
+}
+.option:active{transform:scale(0.98);}
+.option.selected{
+  border-color:#a29bfe;
+  background:linear-gradient(135deg,#f0ecff,#fdf0f8);
+  color:#4a3a8a;font-weight:700;
+  box-shadow:0 4px 14px rgba(162,155,254,0.25);
+}
+
+.q-nav{
+  flex-shrink:0;
+  display:flex;justify-content:space-between;align-items:center;
+  padding:10px 22px 20px;
+  background:rgba(255,255,255,0.85);backdrop-filter:blur(10px);
+  border-top:1px solid rgba(108,92,231,0.06);
+}
+.nav-btn{
+  width:46px;height:46px;border-radius:50%;border:none;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  font-size:21px;transition:all 0.2s;
+}
+.nav-prev{background:#f0ecff;color:#6c5ce7;}
+.nav-prev:disabled{opacity:0.3;cursor:not-allowed;}
+.nav-next{
+  background:linear-gradient(135deg,#6c5ce7,#a29bfe);
+  color:white;box-shadow:0 4px 14px rgba(108,92,231,0.4);
+}
+.nav-next:disabled{opacity:0.35;cursor:not-allowed;box-shadow:none;}
+.nav-dots{display:flex;gap:6px;}
+.nav-dot{width:7px;height:7px;border-radius:50%;background:#ddd9ff;transition:all 0.3s;}
+.nav-dot.on{background:#6c5ce7;width:20px;border-radius:4px;}
+
+/* ══════════════════════
+   결과 화면
+══════════════════════ */
+#screenResult { background:#f7f5ff; }
+#screenResult .status-bar {
+  background:white;border-bottom:1px solid rgba(108,92,231,0.08);color:#6c5ce7;
+}
+
+.result-scroll{
+  flex:1;overflow-y:auto;overflow-x:hidden;
+  padding:14px 14px 24px;
+  display:flex;flex-direction:column;gap:11px;
+  scrollbar-width:none;
+}
+.result-scroll::-webkit-scrollbar{display:none;}
+
+.res-card{
+  background:white;border-radius:22px;overflow:hidden;
+  box-shadow:0 6px 24px rgba(108,92,231,0.12);
+  border:1.5px solid #ede9ff;
+}
+.res-header{
+  padding:16px 16px 12px;
+  display:flex;align-items:center;gap:12px;
+}
+.res-char{
+  width:62px;height:62px;border-radius:18px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:34px;flex-shrink:0;
+}
+.res-header-info{flex:1;}
+.res-eyebrow{
+  font-size:9px;font-weight:700;color:#a29bfe;
+  letter-spacing:1.5px;text-transform:uppercase;margin-bottom:4px;
+}
+.res-type{
+  font-family:'Jua',sans-serif;font-size:24px;color:#2d2b55;line-height:1.2;
+}
+.res-quote{
+  margin:0 14px 12px;
+  background:#f5f2ff;border-left:4px solid #a29bfe;
+  border-radius:0 12px 12px 0;padding:11px 13px;
+  font-size:12px;color:#5b3ef5;font-weight:600;
+  line-height:1.65;word-break:keep-all;
+}
+.res-sec{padding:0 14px 12px;}
+.res-sec-title{
+  font-size:11px;font-weight:700;color:#888;
+  margin-bottom:9px;display:flex;align-items:center;gap:5px;
+}
+.bar-row{display:flex;align-items:center;gap:9px;margin-bottom:6px;}
+.bar-label{font-size:11px;font-weight:700;color:#444;width:68px;flex-shrink:0;}
+.bar-track{flex:1;height:8px;background:#ede9ff;border-radius:10px;overflow:hidden;}
+.bar-fill{
+  height:100%;border-radius:10px;
+  background:linear-gradient(90deg,#6c5ce7,#fd79a8);
+  transition:width 1.2s cubic-bezier(0.4,0,0.2,1);
+}
+.bar-num{font-size:11px;font-weight:700;color:#6c5ce7;width:24px;text-align:right;}
+.chips{display:flex;flex-wrap:wrap;gap:6px;}
+.chip{padding:5px 11px;border-radius:20px;font-size:11px;font-weight:700;}
+.chip-kw {background:#f0ecff;color:#6c5ce7;border:1px solid #ddd9ff;}
+.chip-soc{background:white;color:#555;border:1.5px solid #ddd9ff;font-size:10px;}
+.chip-car{background:#fff0f8;color:#c0197f;border:1px solid #fce7f3;}
+.divider{height:1px;background:#f0ecff;margin:0 14px 12px;}
+.res-banner{
+  margin:0 14px 14px;border-radius:14px;padding:12px 14px;
+  font-family:'Jua',sans-serif;font-size:12px;
+  color:white;text-align:center;line-height:1.6;word-break:keep-all;
+}
+.app-link{
+  display:flex;align-items:center;gap:11px;
+  background:white;border-radius:18px;padding:13px 14px;
+  text-decoration:none;
+  box-shadow:0 4px 14px rgba(108,92,231,0.1);
+  border:1.5px solid #ede9ff;transition:all 0.2s;
+}
+.app-link:active{transform:scale(0.98);}
+.app-icon{
+  width:42px;height:42px;border-radius:13px;
+  background:linear-gradient(135deg,#6c5ce7,#a29bfe);
+  display:flex;align-items:center;justify-content:center;
+  font-size:20px;flex-shrink:0;
+}
+.app-text{flex:1;}
+.app-label{font-size:10px;color:#999;font-weight:600;letter-spacing:0.5px;}
+.app-name{font-family:'Jua',sans-serif;font-size:14px;color:#333;margin-top:1px;}
+.app-arrow{font-size:18px;color:#6c5ce7;}
+.restart-btn{
+  padding:13px;border-radius:14px;
+  background:#f0ecff;color:#6c5ce7;border:none;
+  font-family:'Jua',sans-serif;font-size:14px;
+  cursor:pointer;transition:all 0.2s;
+}
+.restart-btn:active{transform:scale(0.98);}
+
+/* 저장용 오프스크린 */
+#offscreen-container {
+  position: fixed;
+  top: 0; left: -9999px;
+  width: 374px; height: 828px;
+  overflow: hidden;
+  border-radius: 44px;
+  background: white;
+  pointer-events: none;
+}
+
+@media(max-width:400px){
+  .phone-frame{width:100vw;height:100vh;border-radius:0;padding:0;}
+  .phone-screen{border-radius:0;}
+  .notch{display:none;}
+}
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<!-- 저장 버튼 바 -->
+<div class="save-bar">
+  <button class="save-bar-btn" onclick="saveCurrentScreen()">📸 현재화면 저장</button>
+  <button class="save-bar-btn" onclick="saveAllResults()">🎁 결과 4종 한번에 저장</button>
+  <button class="save-bar-btn" onclick="saveAllScreens()">💾 전체 저장 (6장)</button>
+</div>
+
+<div class="phone-frame">
+  <div class="notch"></div>
+  <div class="phone-screen" id="phoneScreen">
+
+    <!-- ══════ 인트로 ══════ -->
+    <div class="screen active" id="screenIntro">
+      <div class="status-bar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="intro-body">
+        <div class="brand-wrap">
+          <div class="brand-eyebrow">🥧 CAREERFY × 파이 유형 테스트</div>
+          <div class="brand-title">나는 어떤 파이일까?</div>
+          <div class="brand-sub">커리어 성향 테스트 · 총 8문항</div>
+        </div>
+
+        <div class="orbit-wrap">
+          <div class="orbit-center">🥧</div>
+          <div class="fp fp1"><div class="fp-bubble">🍫</div><div class="fp-name">초코파이</div></div>
+          <div class="fp fp2"><div class="fp-bubble">🍋</div><div class="fp-name">레몬파이</div></div>
+          <div class="fp fp3"><div class="fp-bubble">🍓</div><div class="fp-name">후레쉬베리</div></div>
+          <div class="fp fp4"><div class="fp-bubble">🍥</div><div class="fp-name">초코롤</div></div>
+        </div>
+
+        <div class="info-box">
+          <div class="info-box-title">📋 테스트 안내</div>
+          <div class="info-row"><span class="info-icon">📊</span><span>총 8문항 · 약 1분 소요</span></div>
+          <div class="info-row"><span class="info-icon">🎯</span><span>나와 가장 가까운 보기를 선택하세요</span></div>
+          <div class="info-row"><span class="info-icon">✨</span><span>4가지 커리어 파이 유형 중 결과가 나와요</span></div>
+        </div>
+
+        <div class="type-grid">
+          <div class="type-card tc1"><div class="tc-icon">🍫</div><div><div class="tc-name">초코파이</div><div class="tc-type">네트워커형</div></div></div>
+          <div class="type-card tc2"><div class="tc-icon">🍋</div><div><div class="tc-name">레몬파이</div><div class="tc-type">분석가형</div></div></div>
+          <div class="type-card tc3"><div class="tc-icon">🍓</div><div><div class="tc-name">후레쉬베리</div><div class="tc-type">도전가형</div></div></div>
+          <div class="type-card tc4"><div class="tc-icon">🍥</div><div><div class="tc-name">초코롤</div><div class="tc-type">탐구자형</div></div></div>
+        </div>
+
+        <button class="btn-start" onclick="startTest()">테스트 시작하기 →</button>
+      </div>
+    </div>
+
+    <!-- ══════ 질문 ══════ -->
+    <div class="screen" id="screenQ">
+      <div class="status-bar">
+        <div class="q-sb-left">
+          <button class="q-sb-back" onclick="goBack()">‹</button>
+          <span class="q-sb-title">역량 테스트</span>
+        </div>
+        <button class="q-sb-close" onclick="goIntro()">✕</button>
+      </div>
+      <div class="q-prog">
+        <div class="q-prog-top">
+          <span class="q-prog-label">진행률</span>
+          <span class="q-prog-num" id="progNum">1 / 8</span>
+        </div>
+        <div class="q-prog-bar"><div class="q-prog-fill" id="progFill" style="width:12.5%"></div></div>
+      </div>
+      <div class="q-zone" id="qZone">
+        <div class="q-num-tag" id="qTag">Q 01</div>
+        <div class="q-text" id="qText"></div>
+        <div class="options" id="optEl"></div>
+      </div>
+      <div class="q-nav">
+        <button class="nav-btn nav-prev" id="navPrev" onclick="prevQ()">‹</button>
+        <div class="nav-dots" id="navDots"></div>
+        <button class="nav-btn nav-next" id="navNext" onclick="nextQ()" disabled>›</button>
+      </div>
+    </div>
+
+    <!-- ══════ 결과 ══════ -->
+    <div class="screen" id="screenResult">
+      <div class="status-bar">
+        <span style="font-family:'Jua';color:#6c5ce7;">🥧 CareerFY</span>
+        <span style="font-size:11px;color:#aaa;">나의 파이 유형</span>
+      </div>
+      <div class="result-scroll">
+        <div class="res-card">
+          <div class="res-header" id="resHeader">
+            <div class="res-char" id="resChar">🍫</div>
+            <div class="res-header-info">
+              <div class="res-eyebrow" id="resEye">TYPE 04 · CHOCO PIE</div>
+              <div class="res-type" id="resType">🤝 네트워커형</div>
+            </div>
+          </div>
+          <div class="res-quote" id="resQuote"></div>
+          <div class="res-sec">
+            <div class="res-sec-title">💪 핵심 역량</div>
+            <div id="resBars"></div>
+          </div>
+          <div class="divider"></div>
+          <div class="res-sec">
+            <div class="res-sec-title">🏷️ 성향 키워드</div>
+            <div class="chips" id="resKw"></div>
+          </div>
+          <div class="divider"></div>
+          <div class="res-sec">
+            <div class="res-sec-title">🎓 추천 학회</div>
+            <div class="chips" id="resSoc"></div>
+          </div>
+          <div class="divider"></div>
+          <div class="res-sec">
+            <div class="res-sec-title">🚀 커리어 방향</div>
+            <div class="chips" id="resCar"></div>
+          </div>
+          <div class="res-banner" id="resBanner"></div>
+        </div>
+        <a class="app-link" href="https://apps.apple.com/kr/app/%EC%BB%A4%EB%A6%AC%EC%96%B4%ED%8C%8C%EC%9D%B4-%EB%8C%80%ED%95%99%EC%83%9D-%EC%9D%B8%ED%84%B4-%EC%8B%A0%EC%9E%85-%EB%A7%9E%EC%B6%A4%ED%98%95-%EC%B1%84%EC%9A%A9/id6748906913" target="_blank">
+          <div class="app-icon">🥧</div>
+          <div class="app-text">
+            <div class="app-label">더 자세한 사항은</div>
+            <div class="app-name">커리어파이 앱에서 확인하기</div>
+          </div>
+          <div class="app-arrow">›</div>
+        </a>
+        <button class="restart-btn" onclick="restartTest()">🔄 다시 테스트하기</button>
+      </div>
+    </div>
+
+  </div><!-- phone-screen -->
+</div><!-- phone-frame -->
+
+<!-- 오프스크린 렌더링 컨테이너 -->
+<div id="offscreen-container"></div>
+
+<script>
+/* ════════════════════════════════════════
+   문항 (8개)
+════════════════════════════════════════ */
+const questions = [
+  { text:"팀 프로젝트에서 의견이 충돌했다.\n나라면?",
+    opts:[{t:"모든 팀원 의견을 들어보고 조율한다",tp:"N"},
+          {t:"데이터·근거를 정리해 최선안을 제시한다",tp:"A"},
+          {t:"가장 빠르게 실행 가능한 안으로 결정한다",tp:"C"},
+          {t:"비슷한 사례를 리서치해서 참고한다",tp:"E"}]},
+  { text:"내가 면접관이라면 누구를 뽑을 것인가?",
+    opts:[{t:"원리원칙을 우선으로 하는 청렴한 인재",tp:"A"},
+          {t:"나보다 팀을 먼저 생각하는 인재",tp:"N"},
+          {t:"입사 후 계획이 뚜렷한 인재",tp:"C"},
+          {t:"자신만의 전문성이 깊은 인재",tp:"E"}]},
+  { text:"______이(가) 돈이라면 나도 만수르!\n가장 자신 있는 건?",
+    opts:[{t:"아이디어 💡",tp:"C"},
+          {t:"섬세함 🔍",tp:"A"},
+          {t:"사람 네트워크 🤝",tp:"N"},
+          {t:"깊이 있는 지식 📚",tp:"E"}]},
+  { text:"내가 가장 많이 듣는 말은?",
+    opts:[{t:"\"너는 하늘이 무너져도 출근할 거지?\"",tp:"A"},
+          {t:"\"너는 외계인하고도 대화할 수 있겠어\"",tp:"N"},
+          {t:"\"너는 어딜 가도 살아남겠다야\"",tp:"C"},
+          {t:"\"그걸 왜 그렇게까지 파?\"",tp:"E"}]},
+  { text:"사내 동호회 지원비 200만 원이 생겼다면?",
+    opts:[{t:"지원금 내에서 활동을 꼼꼼히 리스트업",tp:"A"},
+          {t:"바로 단톡방 개설! 의견 취합 먼저",tp:"N"},
+          {t:"유명 강사 강연이나 해커톤 도전 제안",tp:"C"},
+          {t:"비슷한 사례 스터디 후 최적안 연구",tp:"E"}]},
+  { text:"팀장이 자유롭게 프로젝트를 맡겼다.\n첫 번째 행동은?",
+    opts:[{t:"팀원들과 킥오프 미팅부터 잡는다",tp:"N"},
+          {t:"관련 데이터·자료를 먼저 수집한다",tp:"A"},
+          {t:"바로 기획안 초안을 만들어 본다",tp:"C"},
+          {t:"비슷한 선행 사례를 깊이 리서치한다",tp:"E"}]},
+  { text:"나의 에너지는 어디서 충전될까?",
+    opts:[{t:"사람들과 교류하고 새로운 관계를 만들 때",tp:"N"},
+          {t:"복잡한 문제를 논리적으로 풀었을 때",tp:"A"},
+          {t:"새로운 도전을 완수하고 성과를 냈을 때",tp:"C"},
+          {t:"관심 분야를 깊게 파고들어 지식이 쌓일 때",tp:"E"}]},
+  { text:"10년 후 나의 모습으로\n가장 가까운 것은?",
+    opts:[{t:"다양한 사람을 이어주는 커넥터·코디네이터",tp:"N"},
+          {t:"데이터 기반 의사결정을 이끄는 전략 분석가",tp:"A"},
+          {t:"새로운 사업을 여럿 이끌어 온 도전가 리더",tp:"C"},
+          {t:"한 분야 깊은 전문성으로 인정받는 전문가",tp:"E"}]}
+];
+
+/* ════════════════════════════════════════
+   결과 데이터 (4종)
+════════════════════════════════════════ */
+const TD = {
+  N:{
+    char:"🍫", charBg:"linear-gradient(135deg,#ffecd2,#fcb69f)",
+    eye:"TYPE 04 · CHOCO PIE", type:"🤝 네트워커형",
+    hBg:"linear-gradient(135deg,#fff8f0,#fff3e5)",
+    quote:'"사람이 제일 좋아요. 어디서든 친구를 만들고, 관계에서 에너지를 얻는 타입이에요."',
+    bars:[{l:"친화력",v:98},{l:"커뮤니케이션",v:93},{l:"공감능력",v:91},{l:"설득력",v:85},{l:"분석력",v:48}],
+    kw:["사교적","팀플레이어","공감왕","영업/HR 선호","ESFJ 유사"],
+    soc:["🤝 연합 동아리","🌐 글로벌 교류 학회","💬 토론/스피치 학회","🎉 이벤트 기획 학회"],
+    car:["영업/BD","HR/인사","서비스기획","글로벌 사업"],
+    banner:"🥧 모두가 좋아하는 국민 파이. 어디서든 사랑받고 분위기를 만든다.",
+    bannerBg:"linear-gradient(135deg,#fd9644,#e55039)"
+  },
+  A:{
+    char:"🍋", charBg:"linear-gradient(135deg,#fffde7,#ffd54f)",
+    eye:"TYPE 02 · LEMON PIE", type:"📊 분석가형",
+    hBg:"linear-gradient(135deg,#fffff0,#fffde5)",
+    quote:'"숫자 속에 진실이 있어요. 꼼꼼하게 분석하고 논리적으로 풀어내는 게 제 스타일이에요."',
+    bars:[{l:"논리력",v:96},{l:"정확성",v:94},{l:"데이터분석",v:90},{l:"전략성",v:82},{l:"유연성",v:55}],
+    kw:["꼼꼼함","전략가","ISTJ 유사","데이터중심","완벽주의"],
+    soc:["📊 금융 학회","🔢 데이터 분석 학회","📈 경제 연구회","💼 케이스 스터디"],
+    car:["데이터 사이언티스트","IB 애널리스트","전략 컨설턴트","재무 기획"],
+    banner:"🍋 숫자로 세상을 읽는다. 냉철하지만 가장 믿음직한 파이.",
+    bannerBg:"linear-gradient(135deg,#f9ca24,#f0932b)"
+  },
+  C:{
+    char:"🍓", charBg:"linear-gradient(135deg,#fce4ec,#f48fb1)",
+    eye:"TYPE 03 · FRESHBERRY", type:"⚡ 도전가형",
+    hBg:"linear-gradient(135deg,#fff5f8,#ffeef4)",
+    quote:'"두려워? 그게 뭔데! 일단 뛰어들고 보는 게 제 스타일이에요. 실패도 경험이니까요."',
+    bars:[{l:"추진력",v:97},{l:"회복탄력성",v:93},{l:"실행력",v:92},{l:"열정",v:95},{l:"꼼꼼함",v:42}],
+    kw:["도전정신","행동파","ESTP 유사","N잡러","에너지폭발"],
+    soc:["🚀 스타트업 학회","⚡ 해커톤 클럽","💡 창업 동아리","🏆 경진대회 팀"],
+    car:["스타트업 창업","사업개발 PM","N잡러","신사업 기획"],
+    banner:"🍓 두려움 없이 뛰어드는 도전의 아이콘. 어디서든 살아남는다.",
+    bannerBg:"linear-gradient(135deg,#fd79a8,#e84393)"
+  },
+  E:{
+    char:"🍥", charBg:"linear-gradient(135deg,#e8eaf6,#9fa8da)",
+    eye:"TYPE 01 · CHOCO ROLL", type:"🔬 탐구자형",
+    hBg:"linear-gradient(135deg,#f5f0ff,#ede9ff)",
+    quote:'"한 우물을 깊이 파는 게 제 방식이에요. 깊이 알수록 더 많이 보이거든요."',
+    bars:[{l:"전문성",v:97},{l:"탐구심",v:95},{l:"집중력",v:92},{l:"논리력",v:85},{l:"사교성",v:50}],
+    kw:["탐구자","전문가형","INTJ 유사","깊이우선","학구적"],
+    soc:["🔬 AI·ML 연구회","📖 정책연구학회","🧠 학술탐구팀","🔭 과학기술 학회"],
+    car:["석·박사 연구원","R&D 엔지니어","정책 분석가","AI 연구자"],
+    banner:"🍥 깊이가 다른 탐구자. 한 분야의 진짜 전문가로 빛난다.",
+    bannerBg:"linear-gradient(135deg,#a29bfe,#6c5ce7)"
+  }
+};
+
+/* ════════════════════════════════════════
+   상태
+════════════════════════════════════════ */
+let curQ=0, ans=new Array(8).fill(null);
+const TOTAL=8;
+
+/* ════════════════════════════════════════
+   화면 전환
+════════════════════════════════════════ */
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>{
+    s.classList.remove('active');
+    s.style.cssText='transform:translateX(100%);opacity:0;pointer-events:none;';
+  });
+  const el=document.getElementById(id);
+  el.style.cssText='transform:translateX(0);opacity:1;pointer-events:auto;';
+  el.classList.add('active');
+}
+function goIntro(){ show('screenIntro'); }
+function startTest(){ curQ=0; ans=new Array(TOTAL).fill(null); renderQ(); show('screenQ'); }
+function restartTest(){ curQ=0; ans=new Array(TOTAL).fill(null); show('screenIntro'); }
+function goBack(){ if(curQ===0) goIntro(); else { curQ--; renderQ(); } }
+
+/* ════════════════════════════════════════
+   문항 렌더링
+════════════════════════════════════════ */
+function renderQ(){
+  const q=questions[curQ]; const i=curQ+1;
+  document.getElementById('progNum').textContent=`${i} / ${TOTAL}`;
+  document.getElementById('progFill').style.width=`${(i/TOTAL)*100}%`;
+  document.getElementById('qTag').textContent=`Q ${String(i).padStart(2,'0')}`;
+  document.getElementById('qText').textContent=q.text;
+  const c=document.getElementById('optEl'); c.innerHTML='';
+  q.opts.forEach((o,idx)=>{
+    const d=document.createElement('div');
+    d.className='option'+(ans[curQ]===idx?' selected':'');
+    d.textContent=o.t; d.onclick=()=>pick(idx); c.appendChild(d);
+  });
+  document.getElementById('navPrev').disabled=(curQ===0);
+  const nb=document.getElementById('navNext');
+  nb.disabled=(ans[curQ]===null);
+  nb.textContent=(curQ===TOTAL-1&&ans[curQ]!==null)?'✓':'›';
+  renderDots();
+  document.getElementById('qZone').scrollTop=0;
+}
+function renderDots(){
+  const c=document.getElementById('navDots'); c.innerHTML='';
+  const pages=4;
+  const page=Math.floor(curQ/2);
+  for(let i=0;i<pages;i++){
+    const d=document.createElement('div');
+    d.className='nav-dot'+(i===page?' on':'');
+    c.appendChild(d);
+  }
+}
+function pick(i){
+  ans[curQ]=i;
+  document.querySelectorAll('#optEl .option').forEach((e,idx)=>
+    e.classList.toggle('selected',idx===i));
+  const nb=document.getElementById('navNext');
+  nb.disabled=false;
+  nb.textContent=(curQ===TOTAL-1)?'✓':'›';
+}
+function nextQ(){ if(ans[curQ]===null)return; if(curQ===TOTAL-1){calc();return;} curQ++; renderQ(); }
+function prevQ(){ if(curQ===0)return; curQ--; renderQ(); }
+
+/* ════════════════════════════════════════
+   결과 계산
+════════════════════════════════════════ */
+function calc(){
+  const s={N:0,A:0,C:0,E:0};
+  ans.forEach((a,qi)=>{ if(a!==null) s[questions[qi].opts[a].tp]++; });
+  const w=Object.entries(s).sort((a,b)=>b[1]-a[1])[0][0];
+  applyResult(w); show('screenResult');
+}
+
+/* ════════════════════════════════════════
+   결과 DOM 적용
+════════════════════════════════════════ */
+function applyResult(t, container){
+  const d=TD[t];
+  const root = container || document;
+
+  const ch = root.getElementById ? root.getElementById('resChar') : root.querySelector('#resChar');
+  const hd = root.getElementById ? root.getElementById('resHeader') : root.querySelector('#resHeader');
+
+  function $id(id){ return root.getElementById ? root.getElementById(id) : root.querySelector('#'+id); }
+
+  $id('resChar').textContent=d.char;
+  $id('resChar').style.background=d.charBg;
+  $id('resHeader').style.background=d.hBg;
+  $id('resEye').textContent=d.eye;
+  $id('resType').textContent=d.type;
+  $id('resQuote').textContent=d.quote;
+  $id('resBars').innerHTML=d.bars.map(b=>`
+    <div class="bar-row">
+      <span class="bar-label">${b.l}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${b.v}%"></div></div>
+      <span class="bar-num">${b.v}</span>
+    </div>`).join('');
+  $id('resKw').innerHTML=d.kw.map(k=>`<span class="chip chip-kw">${k}</span>`).join('');
+  $id('resSoc').innerHTML=d.soc.map(s=>`<span class="chip chip-soc">${s}</span>`).join('');
+  $id('resCar').innerHTML=d.car.map(c=>`<span class="chip chip-car">${c}</span>`).join('');
+  const b=$id('resBanner');
+  b.textContent=d.banner; b.style.background=d.bannerBg;
+}
+
+function applyResult(t){
+  const d=TD[t];
+  const $=id=>document.getElementById(id);
+  $('resChar').textContent=d.char; $('resChar').style.background=d.charBg;
+  $('resHeader').style.background=d.hBg;
+  $('resEye').textContent=d.eye; $('resType').textContent=d.type;
+  $('resQuote').textContent=d.quote;
+  $('resBars').innerHTML=d.bars.map(b=>`
+    <div class="bar-row">
+      <span class="bar-label">${b.l}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${b.v}%"></div></div>
+      <span class="bar-num">${b.v}</span>
+    </div>`).join('');
+  $('resKw').innerHTML=d.kw.map(k=>`<span class="chip chip-kw">${k}</span>`).join('');
+  $('resSoc').innerHTML=d.soc.map(s=>`<span class="chip chip-soc">${s}</span>`).join('');
+  $('resCar').innerHTML=d.car.map(c=>`<span class="chip chip-car">${c}</span>`).join('');
+  const b=$('resBanner'); b.textContent=d.banner; b.style.background=d.bannerBg;
+  document.querySelector('.result-scroll').scrollTop=0;
+}
+
+/* ════════════════════════════════════════
+   토스트 메시지
+════════════════════════════════════════ */
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+/* ════════════════════════════════════════
+   이미지 저장 (공통)
+════════════════════════════════════════ */
+async function captureScreen(screenId){
+  const screen = document.getElementById(screenId);
+  const phoneScreen = document.getElementById('phoneScreen');
+
+  // 대상 화면을 active로 전환
+  const prev = document.querySelector('.screen.active');
+  document.querySelectorAll('.screen').forEach(s=>{
+    s.style.cssText='transform:translateX(100%);opacity:0;pointer-events:none;';
+    s.classList.remove('active');
+  });
+  screen.style.cssText='transform:translateX(0);opacity:1;pointer-events:auto;';
+  screen.classList.add('active');
+
+  await new Promise(r=>setTimeout(r,250));
+
+  const canvas = await html2canvas(phoneScreen,{
+    scale:3, useCORS:true, allowTaint:true,
+    backgroundColor:'#ffffff', logging:false
+  });
+
+  // 이전 화면 복구
+  document.querySelectorAll('.screen').forEach(s=>{
+    s.style.cssText='transform:translateX(100%);opacity:0;pointer-events:none;';
+    s.classList.remove('active');
+  });
+  if(prev){
+    prev.style.cssText='transform:translateX(0);opacity:1;pointer-events:auto;';
+    prev.classList.add('active');
+  }
+
+  return canvas;
+}
+
+/* 결과 4종을 오프스크린에서 렌더링 후 캡처 */
+async function captureResultType(typeKey){
+  // 결과 화면에 해당 타입 적용
+  applyResult(typeKey);
+  show('screenResult');
+  await new Promise(r=>setTimeout(r,400));
+
+  const phoneScreen = document.getElementById('phoneScreen');
+  const canvas = await html2canvas(phoneScreen,{
+    scale:3, useCORS:true, allowTaint:true,
+    backgroundColor:'#ffffff', logging:false
+  });
+  return canvas;
+}
+
+function downloadCanvas(canvas, filename){
+  const link=document.createElement('a');
+  link.download=filename;
+  link.href=canvas.toDataURL('image/png');
+  link.click();
+}
+
+/* ── 현재 화면 저장 ── */
+async function saveCurrentScreen(){
+  showToast('📸 현재 화면 저장 중...');
+  const active = document.querySelector('.screen.active');
+  if(!active){ showToast('⚠️ 표시된 화면이 없어요'); return; }
+  const phoneScreen = document.getElementById('phoneScreen');
+  const canvas = await html2canvas(phoneScreen,{
+    scale:3, useCORS:true, allowTaint:true,
+    backgroundColor:'#ffffff', logging:false
+  });
+  downloadCanvas(canvas, `CareerFY_현재화면_${Date.now()}.png`);
+  showToast('✅ 저장 완료!');
+}
+
+/* ── 결과 4종 한번에 저장 ── */
+async function saveAllResults(){
+  const btns = document.querySelectorAll('.save-bar-btn');
+  btns.forEach(b=>b.classList.add('loading'));
+  showToast('🎁 결과 4종 저장 시작...');
+
+  const types = [
+    {key:'N', name:'초코파이_네트워커형'},
+    {key:'A', name:'레몬파이_분석가형'},
+    {key:'C', name:'후레쉬베리_도전가형'},
+    {key:'E', name:'초코롤_탐구자형'}
+  ];
+
+  for(let i=0; i<types.length; i++){
+    const {key, name} = types[i];
+    showToast(`⏳ ${i+1}/4 저장 중... (${name})`);
+    const canvas = await captureResultType(key);
+    downloadCanvas(canvas, `CareerFY_${name}.png`);
+    await new Promise(r=>setTimeout(r,500));
+  }
+
+  // 원래 인트로 화면으로 복구
+  show('screenIntro');
+  btns.forEach(b=>b.classList.remove('loading'));
+  showToast('🎉 결과 4종 저장 완료!');
+}
+
+/* ── 전체 저장 (인트로 + 질문 + 결과 4종 = 6장) ── */
+async function saveAllScreens(){
+  const btns = document.querySelectorAll('.save-bar-btn');
+  btns.forEach(b=>b.classList.add('loading'));
+
+  showToast('💾 전체 저장 시작 (총 6장)...');
+  await new Promise(r=>setTimeout(r,300));
+
+  // 1. 인트로
+  showToast('📸 1/6 인트로 저장 중...');
+  const c1 = await captureScreen('screenIntro');
+  downloadCanvas(c1,'CareerFY_01_인트로.png');
+  await new Promise(r=>setTimeout(r,500));
+
+  // 2. 질문화면
+  showToast('📸 2/6 질문화면 저장 중...');
+  renderQ();
+  const c2 = await captureScreen('screenQ');
+  downloadCanvas(c2,'CareerFY_02_질문화면.png');
+  await new Promise(r=>setTimeout(r,500));
+
+  // 3~6. 결과 4종
+  const types = [
+    {key:'N', name:'초코파이_네트워커형'},
+    {key:'A', name:'레몬파이_분석가형'},
+    {key:'C', name:'후레쉬베리_도전가형'},
+    {key:'E', name:'초코롤_탐구자형'}
+  ];
+  for(let i=0; i<types.length; i++){
+    const {key,name} = types[i];
+    showToast(`📸 ${i+3}/6 ${name} 저장 중...`);
+    const canvas = await captureResultType(key);
+    downloadCanvas(canvas, `CareerFY_0${i+3}_${name}.png`);
+    await new Promise(r=>setTimeout(r,500));
+  }
+
+  show('screenIntro');
+  btns.forEach(b=>b.classList.remove('loading'));
+  showToast('🎉 전체 6장 저장 완료!');
+}
+</script>
+</body>
+</html>
